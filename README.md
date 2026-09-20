@@ -2,6 +2,25 @@
 
 **Smart File Duplicate Manager** is an app for finding and managing duplicate files. It's written on Python using PyQt6.
 
+> **There is also a Rust version of this tool.**
+> **[smart-file-duplicate-manager-rs](https://github.com/smartlegionlab/smart-file-duplicate-manager-rs)** — a fast command-line duplicate file manager written in Rust.
+>
+> It is a different tool, not a replacement. Choose the one that fits your workflow:
+>
+> **This Python GUI version** — for users who want a desktop interface with
+> checkboxes, groups, restore from JSON logs, and dark theme.
+>
+> **The Rust CLI version** — for users who want speed and automation:
+> - Byte-level duplicate confirmation (BLAKE3 + byte-by-byte comparison)
+> - Multi-stage detection pipeline that reads full file contents only for real candidates
+> - Reversible actions: XDG trash, dry-run by default, interactive per-file confirmation
+> - Reusable JSON reports: scan once, inspect and act later without rescanning
+> - Shell script output for manual review
+> - Optional sampling mode for very large files (10–100× faster on multi-GB files)
+> - 4 keep strategies, 5 actions, filters, and 55 automated tests
+>
+> Both projects are actively maintained.
+
 ---
 
 [![GitHub release (latest by date)](https://img.shields.io/github/v/release/smartlegionlab/smart-file-duplicate-manager)](https://github.com/smartlegionlab/smart-file-duplicate-manager/)
