@@ -1,4 +1,4 @@
-# Smart File Duplicate Manager <sup>v1.3.0</sup>
+# Smart File Duplicate Manager
 
 **Smart File Duplicate Manager** is an app for finding and managing duplicate files. Written in Python using PyQt5.
 

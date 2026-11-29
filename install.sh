@@ -86,7 +86,7 @@ info "Dependencies installed."
 ICON_PATH="$INSTALL_DIR/data/icons/icon.png"
 [ -f "$ICON_PATH" ] || ICON_PATH="system-run"
 DESKTOP_CONTENT="[Desktop Entry]
-Version=1.3.0
+Version=1.3.1
 Type=Application
 Name=$APP_NAME
 Comment=App for finding and managing duplicate files
