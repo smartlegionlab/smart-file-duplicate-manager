@@ -1,25 +1,18 @@
-# Smart File Duplicate Manager <sup>v1.2.8</sup>
+# Smart File Duplicate Manager <sup>v1.3.0</sup>
 
-**Smart File Duplicate Manager** is an app for finding and managing duplicate files. It's written on Python using PyQt6.
+**Smart File Duplicate Manager** is an app for finding and managing duplicate files.
+Written in Python using PyQt5.
 
 > **There is also a Rust version of this tool.**
-> **[smart-file-duplicate-manager-rs](https://github.com/smartlegionlab/smart-file-duplicate-manager-rs)** — a fast command-line duplicate file manager written in Rust.
+> **[smart-file-duplicate-manager-rs](https://github.com/smartlegionlab/smart-file-duplicate-manager-rs)** - a fast command-line duplicate file manager written in Rust.
 >
 > It is a different tool, not a replacement. Choose the one that fits your workflow:
 >
-> **This Python GUI version** — for users who want a desktop interface with
-> checkboxes, groups, restore from JSON logs, and dark theme.
+> **This Python GUI version** - desktop interface with checkboxes, groups, move with JSON logs, restore, and dark theme. It shares the Rust detection engine but keeps file handling reversible: duplicates are only moved, never deleted.
 >
-> **The Rust CLI version** — for users who want speed and automation:
-> - Byte-level duplicate confirmation (BLAKE3 + byte-by-byte comparison)
-> - Multi-stage detection pipeline that reads full file contents only for real candidates
-> - Reversible actions: XDG trash, dry-run by default, interactive per-file confirmation
-> - Reusable JSON reports: scan once, inspect and act later without rescanning
-> - Shell script output for manual review
-> - Optional sampling mode for very large files (10–100× faster on multi-GB files)
-> - 4 keep strategies, 5 actions, filters, and 55 automated tests
->
-> Both projects are actively maintained.
+> **The Rust CLI version** - for users who want speed and automation: byte-level confirmation, multi-stage pipeline, reversible XDG trash, dry-run by default, reusable JSON reports, shell output, sampling mode.
+
+Both projects are actively maintained.
 
 ---
 
@@ -35,9 +28,7 @@
 ## ⚠️ Disclaimer
 
 **By using this software, you agree to the full disclaimer terms.**
-
 **Summary:** Software provided "AS IS" without warranty. You assume all risks.
-
 **Full legal disclaimer:** See [DISCLAIMER.md](https://github.com/smartlegionlab/smart-file-duplicate-manager/blob/master/DISCLAIMER.md)
 
 ---
@@ -45,35 +36,47 @@
 ## Features
 
 ### Duplicate Search
-- Scan the selected folder and all subfolders
-- Compare files by size, then by hash (xxHash, or MD5 if none)
+
+- Multi-stage detection pipeline: scan, group by size, prefix hash (first 4 KB), full hash, byte-by-byte confirmation
+- Fast directory walk using `os.scandir`
 - Multi-threaded scanning (uses all available processor cores)
-- Filters by file size and extension
+- Byte-level accuracy: duplicates are confirmed by a byte-by-byte comparison, not only by a hash
+- Filters by file size (min/max)
+- Filters by extension (include/exclude)
+- Path exclusion (substring match)
+- Hidden files (excluded by default)
+- Reversible by design: files are only moved, never deleted
 
 ### Duplicate Management
-- Automatically determines the primary file in each group based on the following strategy:
-- Oldest / Newest
-- Smallest / Largest
-- Shortest / Longest Path
-- All other files in the group are automatically marked as duplicates
+
+- Automatically determines the primary file in each group based on a strategy:
+  - Oldest / Newest
+  - Smallest / Largest
+  - Shortest / Longest Path
+- All other files in a group are automatically marked as duplicates
 - Manually select files in each group (checkboxes)
 - Ability to change the primary file in a group
 - Globally select all duplicates / deselect all
 
 ### File Actions
-- **Move** — duplicates are moved to the destination folder in a subfolder with the date and time. A JSON log with all information about the moved files is saved in the folder.
-- **Test Mode** — simulates actions without actually moving
+
+- **Move** - duplicates are moved to the destination folder into a timestamped subfolder. A JSON log with all information about the moved files is saved in the folder.
+- **Test Mode** - simulates actions without actually moving
+- No permanent deletion: every action is reversible via restore
 
 ### Restore
+
 - View all previously moved files from JSON logs
 - Selective file restore to their original folders
 - Automatic log update and deletion of empty folders
 
 ### Interface
-- Three main panels:
-- Left — scan settings
-- Center — list of duplicate groups with statistics
-- Right — group details and file list with checkboxes
+
+- Three resizable panels:
+  - Left: scan settings
+  - Center: list of duplicate groups with statistics
+  - Bottom: group details and file list with checkboxes
+- Panel headers and inner scrollbars when content does not fit
 - Search by file name
 - Progress bar and status bar
 - Confirmation of all important actions
@@ -86,32 +89,29 @@
 # Cloning the repository
 git clone https://github.com/smartlegionlab/smart-file-duplicate-manager.git
 cd smart-file-duplicate-manager
-
 python -m venv venv
 source venv/bin/activate
-
 # Installing dependencies
 pip install -r requirements.txt
-
-sudo apt install libxcb-cursor0
-
 # Running
 python app.py
 ```
 
 ## System Requirements
+
 - Python 3.8 or higher
 - Windows / Linux / macOS
 
 ## Dependencies
-- PyQt6 — GUI
-- xxhash — fast hashing (optional)
+
+- PyQt5 - GUI
+- xxhash - fast hashing (optional)
 
 ## Usage
 
 1. In the left panel, specify the scan folder and the duplicates folder.
 2. If necessary, adjust filters and select a strategy.
-3. Click "Start Scan."
+3. Click "Start Scan".
 4. After scanning is complete, select the desired files (or use "Select All").
 5. To restore previously moved files, use the "Tools" → "Restore Files" menu.
 
@@ -119,9 +119,7 @@ python app.py
 
 ### Desktop Integration (Linux)
 
-**Creating Application Shortcuts:**
-
-The application allows you to create desktop entries directly from the menu:
+**Creating Application Shortcuts:** The application allows you to create desktop entries directly from the menu:
 
 1. **Go to File → Create Desktop Entry**
 2. **Choose locations:**
@@ -171,7 +169,7 @@ The application allows you to create desktop entries directly from the menu:
 
 ---
 
-## 👤 Author
+## Author
 
 **Alexander Suvorov**
 - GitHub: [@smartlegionlab](https://github.com/smartlegionlab)
@@ -190,6 +188,7 @@ BSD 3-Clause License. See the [LICENSE](LICENSE) file for more details.
 
 ---
 
-## 🖼️ Screenshot
+## Screenshot
 
 ![Smart File Duplicate Manager](https://github.com/smartlegionlab/smart-file-duplicate-manager/blob/master/data/images/smart-file-duplicate-manager.png)
+
