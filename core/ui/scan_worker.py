@@ -5,220 +5,283 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from PyQt5.QtCore import QThread, pyqtSignal
 
-
 class ScanWorker(QThread):
     progress_updated = pyqtSignal(int, int, str)
     scan_finished = pyqtSignal(dict, float)
     scan_error = pyqtSignal(str)
 
     def __init__(self, root_path, dupes_folder, min_size, max_size,
-                 include_ext, exclude_ext, threads):
+                 include_ext, exclude_ext, threads,
+                 exclude_paths="", include_hidden=False,
+                 sample_chunk=0, sample_threshold=104857600):
         super().__init__()
         self.root_path = root_path
         self.dupes_folder = dupes_folder.rstrip('/\\') + os.sep
+        self.dupes_base = os.path.normpath(dupes_folder)
         self.min_size = min_size
         self.max_size = max_size
-        self.threads = threads
+        self.threads = threads or (os.cpu_count() or 4)
         self.is_running = True
         self.last_update_time = time.time()
+        self.include_ext_set = self._parse_list(include_ext)
+        self.exclude_ext_set = self._parse_list(exclude_ext)
+        self.exclude_paths = tuple(p.strip() for p in exclude_paths.split(',') if p.strip()) if exclude_paths else ()
+        self.include_hidden = include_hidden
+        self.sample_chunk = sample_chunk
+        self.sample_threshold = sample_threshold
+        self.prefix_bytes = 4096
 
-        self.include_ext_set = None
-        if include_ext and include_ext.strip():
-            self.include_ext_set = set(e.strip().lower() for e in include_ext.split(','))
-
-        self.exclude_ext_set = None
-        if exclude_ext and exclude_ext.strip():
-            self.exclude_ext_set = set(e.strip().lower() for e in exclude_ext.split(','))
+    @staticmethod
+    def _parse_list(value):
+        if not value or not value.strip():
+            return None
+        return set(e.strip().lower() for e in value.split(',') if e.strip())
 
     def stop(self):
         self.is_running = False
 
-    def _should_process_file(self, path, ext):
-        path_norm = os.path.normpath(path)
-        dupes_norm = os.path.normpath(self.dupes_folder.rstrip('/\\'))
+    def _should_skip_dir(self, path):
+        if not self.include_hidden:
+            if os.path.basename(path).startswith('.'):
+                return True
+        norm = os.path.normpath(path)
+        if norm == self.dupes_base or norm.startswith(self.dupes_base + os.sep):
+            return True
+        if self.exclude_paths:
+            if any(p in norm for p in self.exclude_paths):
+                return True
+        return False
 
-        if path_norm.startswith(dupes_norm + os.sep) or path_norm == dupes_norm:
-            return False
+    def _walk_files(self):
+        stack = [self.root_path]
+        root_norm = os.path.normpath(self.root_path)
+        while stack:
+            if not self.is_running:
+                return
+            current = stack.pop()
+            if os.path.normpath(current) != root_norm and self._should_skip_dir(current):
+                continue
+            try:
+                with os.scandir(current) as it:
+                    dirs = []
+                    for entry in it:
+                        if not self.is_running:
+                            return
+                        if entry.is_dir(follow_symlinks=False):
+                            dirs.append(entry.path)
+                            continue
+                        if not entry.is_file(follow_symlinks=False):
+                            continue
+                        name = entry.name
+                        if not self.include_hidden and name.startswith('.'):
+                            continue
+                        ext = os.path.splitext(name)[1].lower()
+                        if self.include_ext_set and ext not in self.include_ext_set:
+                            continue
+                        if self.exclude_ext_set and ext in self.exclude_ext_set:
+                            continue
+                        try:
+                            st = entry.stat(follow_symlinks=False)
+                        except OSError:
+                            continue
+                        size = st.st_size
+                        if size < self.min_size or size > self.max_size or size == 0:
+                            continue
+                        yield (entry.path, size, st.st_mtime)
+                    for d in dirs:
+                        stack.append(d)
+            except OSError:
+                continue
 
-        if self.include_ext_set and ext not in self.include_ext_set:
-            return False
-        if self.exclude_ext_set and ext in self.exclude_ext_set:
-            return False
-        return True
-
-    def _quick_hash(self, path):
+    def _prefix_hash(self, path, size):
         try:
             with open(path, 'rb') as f:
-                first_bytes = f.read(4096)
-                return hashlib.md5(first_bytes).hexdigest()
-        except:
+                data = f.read(min(self.prefix_bytes, size))
+            return hashlib.md5(data).hexdigest()
+        except OSError:
             return None
 
-    def _full_hash(self, path):
+    def _sample_chunks(self, size, chunk):
+        yield (0, min(chunk, size))
+        if size > chunk:
+            middle = (size - chunk) // 2
+            yield (middle, min(chunk, size - middle))
+        if size > 2 * chunk:
+            end = size - chunk
+            yield (end, min(chunk, size - end))
+
+    def _full_hash(self, path, size):
         try:
             import xxhash
             hasher = xxhash.xxh64()
-            use_xxhash = True
+            xx = True
         except ImportError:
             hasher = hashlib.md5()
-            use_xxhash = False
+            xx = False
         try:
-            with open(path, 'rb') as f:
-                for chunk in iter(lambda: f.read(1024 * 1024), b''):
-                    if not self.is_running:
-                        return None
-                    hasher.update(chunk)
-            if use_xxhash:
+            if self.sample_chunk > 0 and size >= self.sample_threshold:
+                chunk = min(self.sample_chunk, size)
+                with open(path, 'rb') as f:
+                    for offset, length in self._sample_chunks(size, chunk):
+                        if not self.is_running:
+                            return None
+                        f.seek(offset)
+                        remaining = length
+                        while remaining > 0:
+                            if not self.is_running:
+                                return None
+                            buf = f.read(min(1024 * 1024, remaining))
+                            if not buf:
+                                break
+                            hasher.update(buf)
+                            remaining -= len(buf)
+            else:
+                with open(path, 'rb') as f:
+                    for buf in iter(lambda: f.read(1024 * 1024), b''):
+                        if not self.is_running:
+                            return None
+                        hasher.update(buf)
+            if xx:
                 return f"{hasher.intdigest():016x}"
             return hasher.hexdigest()
-        except:
+        except OSError:
             return None
+
+    def _compare_chunk(self, a, b, offset, length):
+        try:
+            with open(a, 'rb') as fa, open(b, 'rb') as fb:
+                fa.seek(offset)
+                fb.seek(offset)
+                remaining = length
+                while remaining > 0:
+                    ba = fa.read(min(1024 * 1024, remaining))
+                    bb = fb.read(min(1024 * 1024, remaining))
+                    if ba != bb:
+                        return False
+                    if not ba:
+                        break
+                    remaining -= len(ba)
+            return True
+        except OSError:
+            return False
+
+    def _files_identical(self, a, b, size):
+        if size > 0 and self.sample_chunk > 0 and size >= self.sample_threshold:
+            chunk = min(self.sample_chunk, size)
+            for offset, length in self._sample_chunks(size, chunk):
+                if not self._compare_chunk(a, b, offset, length):
+                    return False
+            return True
+        try:
+            with open(a, 'rb') as fa, open(b, 'rb') as fb:
+                while True:
+                    ba = fa.read(1024 * 1024)
+                    bb = fb.read(1024 * 1024)
+                    if ba != bb:
+                        return False
+                    if not ba:
+                        return True
+        except OSError:
+            return False
+
+    def _confirm_group(self, group, size):
+        ref_path = group[0][0]
+        out = [group[0]]
+        for item in group[1:]:
+            if self._files_identical(ref_path, item[0], size):
+                out.append(item)
+        return out
 
     def run(self):
         start_time = time.time()
-        files_by_size = {}
-        file_mod_times = {}
-        total_files = 0
-        self.last_update_time = time.time()
-        last_total_files = 0
-
         try:
+            files = []
+            total_found = 0
+            self.last_update_time = time.time()
             self.progress_updated.emit(0, 0, "Scanning directory structure...")
-
-            for root, dirs, files in os.walk(self.root_path):
+            for path, size, mtime in self._walk_files():
                 if not self.is_running:
                     return
-
-                root_norm = os.path.normpath(root)
-                dupes_norm = os.path.normpath(self.dupes_folder.rstrip('/\\'))
-                if root_norm.startswith(dupes_norm + os.sep) or root_norm == dupes_norm:
+                files.append((path, size, mtime))
+                total_found += 1
+                now = time.time()
+                if total_found % 200 == 0 or now - self.last_update_time > 0.2:
+                    self.progress_updated.emit(total_found, 0, f"Scanning... {total_found} files found")
+                    self.last_update_time = now
+            if not self.is_running:
+                return
+            self.progress_updated.emit(total_found, total_found, f"Scan complete. Found {total_found} files")
+            by_size = {}
+            for path, size, mtime in files:
+                by_size.setdefault(size, []).append((path, size, mtime))
+            candidates = [lst for lst in by_size.values() if len(lst) > 1]
+            if not candidates:
+                self.scan_finished.emit({}, time.time() - start_time)
+                return
+            prefix_jobs = []
+            for lst in candidates:
+                for path, size, mtime in lst:
+                    prefix_jobs.append((size, path, mtime))
+            self.progress_updated.emit(0, len(prefix_jobs), f"Prefix hashing {len(prefix_jobs)} candidates (4KB each)...")
+            prefix_buckets = {}
+            processed = 0
+            self.last_update_time = time.time()
+            with ThreadPoolExecutor(max_workers=self.threads) as executor:
+                futures = {executor.submit(self._prefix_hash, path, size): (size, path, mtime)
+                           for size, path, mtime in prefix_jobs}
+                for future in as_completed(futures):
+                    if not self.is_running:
+                        executor.shutdown(wait=False, cancel_futures=True)
+                        return
+                    size, path, mtime = futures[future]
+                    ph = future.result()
+                    if ph:
+                        prefix_buckets.setdefault((size, ph), []).append((path, size, mtime))
+                    processed += 1
+                    now = time.time()
+                    if processed % 50 == 0 or now - self.last_update_time > 0.1:
+                        self.progress_updated.emit(processed, len(prefix_jobs),
+                                                   f"Prefix hashing: {processed}/{len(prefix_jobs)}")
+                        self.last_update_time = now
+            full_jobs = []
+            for (size, ph), lst in prefix_buckets.items():
+                if len(lst) > 1:
+                    for path, _, mtime in lst:
+                        full_jobs.append((size, path, mtime))
+            if not full_jobs:
+                self.scan_finished.emit({}, time.time() - start_time)
+                return
+            self.progress_updated.emit(0, len(full_jobs), f"Full hashing {len(full_jobs)} real candidates...")
+            full_results = []
+            processed = 0
+            self.last_update_time = time.time()
+            with ThreadPoolExecutor(max_workers=self.threads) as executor:
+                futures = {executor.submit(self._full_hash, path, size): (size, path, mtime)
+                           for size, path, mtime in full_jobs}
+                for future in as_completed(futures):
+                    if not self.is_running:
+                        executor.shutdown(wait=False, cancel_futures=True)
+                        return
+                    size, path, mtime = futures[future]
+                    fh = future.result()
+                    if fh:
+                        full_results.append((size, path, mtime, fh))
+                    processed += 1
+                    now = time.time()
+                    if processed % 10 == 0 or now - self.last_update_time > 0.1:
+                        self.progress_updated.emit(processed, len(full_jobs), f"Full hashing: {processed}/{len(full_jobs)}")
+                        self.last_update_time = now
+            buckets = {}
+            for size, path, mtime, fh in full_results:
+                buckets.setdefault((size, fh), []).append((path, size, mtime))
+            final_results = {}
+            for (size, fh), lst in buckets.items():
+                if len(lst) < 2:
                     continue
-
-                for file in files:
-                    if not self.is_running:
-                        return
-
-                    ext = os.path.splitext(file)[1].lower()
-                    path = os.path.join(root, file)
-
-                    if not self._should_process_file(path, ext):
-                        continue
-
-                    try:
-                        stat = os.stat(path)
-                        size = stat.st_size
-
-                        if size < self.min_size or size > self.max_size:
-                            continue
-                        if size == 0:
-                            continue
-
-                        files_by_size.setdefault(size, []).append(path)
-                        file_mod_times[path] = stat.st_mtime
-                        total_files += 1
-
-                        current_time = time.time()
-                        if total_files - last_total_files >= 100 or current_time - self.last_update_time > 0.2:
-                            self.progress_updated.emit(total_files, 0, f"Scanning... {total_files} files found")
-                            last_total_files = total_files
-                            self.last_update_time = current_time
-
-                    except:
-                        continue
-
-            self.progress_updated.emit(total_files, total_files, f"Scan complete. Found {total_files} files")
-
-            potential_dupes = []
-            for size, paths in files_by_size.items():
-                if len(paths) > 1:
-                    for path in paths:
-                        potential_dupes.append((size, path, file_mod_times.get(path, 0)))
-
-            if not potential_dupes:
-                self.scan_finished.emit({}, time.time() - start_time)
-                return
-
-            self.progress_updated.emit(0, len(potential_dupes),
-                                       f"Quick hashing {len(potential_dupes)} potential duplicates (1KB each)...")
-
-            quick_groups = {}
-            processed = 0
-            self.last_update_time = time.time()
-            last_processed = 0
-
-            with ThreadPoolExecutor(max_workers=self.threads) as executor:
-                future_to_data = {executor.submit(self._quick_hash, path): (size, path, mod_time) for
-                                  size, path, mod_time in potential_dupes}
-                for future in as_completed(future_to_data):
-                    if not self.is_running:
-                        executor.shutdown(wait=False, cancel_futures=True)
-                        return
-                    size, path, mod_time = future_to_data[future]
-                    quick_hash = future.result()
-                    if quick_hash:
-                        quick_groups.setdefault(quick_hash, []).append((size, path, mod_time))
-                    processed += 1
-                    current_time = time.time()
-                    if processed - last_processed >= 20 or current_time - self.last_update_time > 0.1:
-                        percent = int(processed * 100 / len(potential_dupes))
-                        self.progress_updated.emit(processed, len(potential_dupes),
-                                                   f"Quick hashing: {processed}/{len(potential_dupes)} ({percent}%)")
-                        last_processed = processed
-                        self.last_update_time = current_time
-
-            candidates = {}
-            for quick_hash, files in quick_groups.items():
-                size_map = {}
-                for size, path, mod_time in files:
-                    size_map.setdefault(size, []).append((path, mod_time))
-                for size, sized_files in size_map.items():
-                    if len(sized_files) > 1:
-                        candidates[(size, quick_hash)] = sized_files
-
-            total_to_full_hash = sum(len(files) for files in candidates.values())
-            if total_to_full_hash == 0:
-                self.scan_finished.emit({}, time.time() - start_time)
-                return
-
-            self.progress_updated.emit(0, total_to_full_hash, f"Full hashing {total_to_full_hash} real candidates...")
-
-            results = {}
-            processed = 0
-            self.last_update_time = time.time()
-            last_processed = 0
-
-            full_hash_jobs = []
-            for files in candidates.values():
-                for path, mod_time in files:
-                    full_hash_jobs.append((path, mod_time))
-
-            with ThreadPoolExecutor(max_workers=self.threads) as executor:
-                future_to_path = {executor.submit(self._full_hash, path): (path, mod_time) for path, mod_time in
-                                  full_hash_jobs}
-                for future in as_completed(future_to_path):
-                    if not self.is_running:
-                        executor.shutdown(wait=False, cancel_futures=True)
-                        return
-                    path, mod_time = future_to_path[future]
-                    full_hash = future.result()
-                    if full_hash:
-                        try:
-                            size = os.path.getsize(path)
-                            results.setdefault(full_hash, []).append((path, size, mod_time))
-                        except:
-                            pass
-                    processed += 1
-                    current_time = time.time()
-                    if processed - last_processed >= 5 or current_time - self.last_update_time > 0.1:
-                        percent = int(processed * 100 / total_to_full_hash)
-                        self.progress_updated.emit(processed, total_to_full_hash,
-                                                   f"Full hashing: {processed}/{total_to_full_hash} ({percent}%)")
-                        last_processed = processed
-                        self.last_update_time = current_time
-
-            final_results = {hash_val: files for hash_val, files in results.items() if len(files) > 1}
+                confirmed = self._confirm_group(lst, size)
+                if len(confirmed) >= 2:
+                    final_results.setdefault(fh, []).extend(confirmed)
             if self.is_running:
                 self.scan_finished.emit(final_results, time.time() - start_time)
-
         except Exception as e:
             self.scan_error.emit(str(e))
