@@ -1,7 +1,6 @@
 # Smart File Duplicate Manager <sup>v1.3.0</sup>
 
-**Smart File Duplicate Manager** is an app for finding and managing duplicate files.
-Written in Python using PyQt5.
+**Smart File Duplicate Manager** is an app for finding and managing duplicate files. Written in Python using PyQt5.
 
 > **There is also a Rust version of this tool.**
 > **[smart-file-duplicate-manager-rs](https://github.com/smartlegionlab/smart-file-duplicate-manager-rs)** - a fast command-line duplicate file manager written in Rust.
@@ -83,29 +82,142 @@ Both projects are actively maintained.
 - Hotkeys for basic operations
 - Dark theme
 
-## Installation and Run
+---
 
-```bash
-# Cloning the repository
-git clone https://github.com/smartlegionlab/smart-file-duplicate-manager.git
-cd smart-file-duplicate-manager
-python -m venv venv
-source venv/bin/activate
-# Installing dependencies
-pip install -r requirements.txt
-# Running
-python app.py
-```
-
-## System Requirements
+## Requirements
 
 - Python 3.8 or higher
 - Windows / Linux / macOS
+- Git (only for the installer)
+- curl (only for the installer)
+- PyQt5
 
-## Dependencies
+---
 
-- PyQt5 - GUI
-- xxhash - fast hashing (optional)
+## Installation
+
+There are **two independent ways** to use this application:
+- **Run from source** - clone the repo, create a virtual environment, launch manually. Nothing is installed system-wide.
+- **Install system-wide** - one command creates a menu entry. Desktop shortcut is opt-in.
+
+Choose one. They are not meant to be combined.
+
+### Option 1 - Run from Source (no system install)
+
+Use this if you just want to try the app or run it manually from a folder.
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/smartlegionlab/smart-file-duplicate-manager.git
+cd smart-file-duplicate-manager
+# 2. Create a virtual environment
+python3 -m venv venv
+# 3. Activate it
+source venv/bin/activate
+# 4. Install dependencies
+pip install -r requirements.txt
+# 5. Launch the app
+python app.py
+```
+
+To run it again later:
+
+```bash
+cd smart-file-duplicate-manager
+source venv/bin/activate
+python app.py
+```
+
+Nothing is installed system-wide. The app runs from this folder.
+
+### Option 2 - Install System-Wide (recommended)
+
+Use this if you want the app in your application menu.
+
+#### One-command install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/smartlegionlab/smart-file-duplicate-manager/master/install.sh | bash
+```
+
+**What the installer does:**
+
+1. Downloads the source code from GitHub.
+2. Installs the application to `~/.local/share/smart-file-duplicate-manager/`.
+   No root, no sudo - everything lives inside your home directory.
+3. Creates a dedicated Python virtual environment at `~/.local/share/smart-file-duplicate-manager/venv/` and installs dependencies into it.
+4. Registers the app in your desktop environment by creating `~/.local/share/applications/smart-file-duplicate-manager.desktop`.
+5. Refreshes the desktop database so the menu entry appears without a full re-login on most systems.
+
+**Launch after install:**
+- Application menu -> **Smart File Duplicate Manager**
+
+**Desktop shortcut (opt-in):**
+
+By default, no Desktop shortcut is created. This is intentional - on GNOME (default on Ubuntu), desktop icons are hidden by default, which would make a shortcut invisible and confusing.
+
+To also create a Desktop shortcut during install, pass the `SFDM_CREATE_DESKTOP_SHORTCUT=1` environment variable to **bash** - the second command in the pipeline:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/smartlegionlab/smart-file-duplicate-manager/master/install.sh | SFDM_CREATE_DESKTOP_SHORTCUT=1 bash
+```
+
+Or export it first, then run the normal installer:
+
+```bash
+export SFDM_CREATE_DESKTOP_SHORTCUT=1
+curl -fsSL https://raw.githubusercontent.com/smartlegionlab/smart-file-duplicate-manager/master/install.sh | bash
+```
+
+> **Note:** Writing `SFDM_CREATE_DESKTOP_SHORTCUT=1 curl ... | bash` does **not** work - in a shell pipeline, an environment variable prefix applies only to the command on the **left** side of the `|`. The variable never reaches `bash`, which is on the right side. Pass it to `bash` directly, or `export` it beforehand.
+
+**Notes:**
+- On GNOME (default on Ubuntu), desktop icons may be hidden by default. Enable Desktop Icons in GNOME Tweaks to see the shortcut.
+- The Desktop shortcut may show an **"Unsecured Application Launcher"** warning. Right-click -> **Allow Launching** (one-time action).
+- If the menu entry does not appear immediately, log out and back in.
+
+#### Alternative - install from a cloned repo
+
+If you already cloned the repository, you can run the installer locally:
+
+```bash
+cd smart-file-duplicate-manager
+./install.sh
+```
+
+It works the same way. It ignores any local `venv/` and creates its own under `~/.local/share/smart-file-duplicate-manager/venv/`.
+
+### Uninstall
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/smartlegionlab/smart-file-duplicate-manager/master/uninstall.sh | bash
+```
+
+**What the uninstaller removes:**
+- `~/.local/share/smart-file-duplicate-manager/` - the application and its venv
+- `~/.local/share/applications/smart-file-duplicate-manager.desktop` - the menu entry
+- `~/Desktop/smart-file-duplicate-manager.desktop` - the Desktop shortcut (if present)
+
+**What the uninstaller never touches:**
+- `~/duplicates/` - the duplicates folder with your moved files and restore logs. It is your data. Only you decide what to do with it.
+
+If you want to remove your data as well, run after uninstall:
+
+```bash
+rm -rf ~/duplicates
+```
+
+### Installation Paths
+
+| Item                      | Path                                                                  |
+|---------------------------|-----------------------------------------------------------------------|
+| Application files         | `~/.local/share/smart-file-duplicate-manager/`                        |
+| Virtual environment       | `~/.local/share/smart-file-duplicate-manager/venv/`                   |
+| Application menu entry    | `~/.local/share/applications/smart-file-duplicate-manager.desktop`    |
+| Desktop shortcut (opt-in) | `~/Desktop/smart-file-duplicate-manager.desktop`                      |
+| User data (duplicates)    | `~/duplicates/`                                                       |
+
+---
 
 ## Usage
 
@@ -118,6 +230,8 @@ python app.py
 ---
 
 ### Desktop Integration (Linux)
+
+> **Note:** If you installed the app via `install.sh`, the application menu entry is already created automatically. The in-app option below is useful when you run the app manually from a custom location, or when you want to add a Desktop shortcut on demand.
 
 **Creating Application Shortcuts:** The application allows you to create desktop entries directly from the menu:
 
