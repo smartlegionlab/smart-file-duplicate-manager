@@ -4,16 +4,14 @@ import subprocess
 import sys
 from pathlib import Path
 from datetime import datetime
-
 from PyQt5.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QLineEdit, QComboBox, QCheckBox,
     QTreeWidget, QTreeWidgetItem, QProgressBar, QMessageBox, QFileDialog, QSplitter, QHeaderView, QAbstractItemView,
-    QGroupBox, QGridLayout, QScrollArea, QSpinBox, QDialog, QTextEdit, QDialogButtonBox, QMenu, QApplication, QFrame,
-    QStyle, QAction
+    QGroupBox, QGridLayout, QScrollArea, QSpinBox, QDialog, QTextEdit, QDialogButtonBox, QMenu, QApplication,
+    QFrame, QStyle, QAction
 )
 from PyQt5.QtCore import Qt, QRegularExpression, QPoint
 from PyQt5.QtGui import QFont, QKeySequence, QRegularExpressionValidator, QColor, QIcon
-
 from core.models.config import Config
 from core.models.dupe_group import DuplicateGroup
 from core.models.file_info import FileInfo
@@ -38,6 +36,8 @@ class MainWindow(QMainWindow):
             'exclude_ext': '',
             'threads': os.cpu_count() or 4,
             'dry_run': False,
+            'exclude_paths': '',
+            'include_hidden': False,
             'groups': [],
             'filtered_groups': [],
             'total_files': 0,
@@ -95,30 +95,43 @@ class MainWindow(QMainWindow):
 
         event.accept()
 
+    def _make_panel_header(self, title):
+        label = QLabel(title)
+        label.setStyleSheet("""
+            QLabel {
+                color: #8b949e;
+                font-family: Arial;
+                font-size: 12px;
+                font-weight: bold;
+                letter-spacing: 1px;
+                padding: 4px 2px;
+                border-bottom: 1px solid #2f343d;
+            }
+        """)
+        return label
+
     def setup_ui(self):
         self.setWindowTitle(f"{self.config.app_name}")
-        self.setMinimumSize(800, 600)
+        self.setMinimumSize(900, 650)
 
         central = QWidget()
         self.setCentralWidget(central)
         main_layout = QVBoxLayout(central)
-        main_layout.setContentsMargins(5, 5, 5, 5)
-        main_layout.setSpacing(3)
+        main_layout.setContentsMargins(8, 8, 8, 8)
+        main_layout.setSpacing(6)
 
         self.main_splitter = QSplitter(Qt.Horizontal)
-        self.main_splitter.setHandleWidth(5)
+        self.main_splitter.setHandleWidth(8)
         self.main_splitter.setChildrenCollapsible(False)
-        self.main_splitter.setStyleSheet("QSplitter::handle { background-color: #404040; }")
+        self.main_splitter.setStyleSheet("QSplitter::handle { background-color: #14171b; }")
 
         left_panel = self.create_left_panel()
-        left_panel.setMinimumWidth(350)
-        left_panel.setMaximumWidth(400)
         self.main_splitter.addWidget(left_panel)
 
         self.right_splitter = QSplitter(Qt.Vertical)
-        self.right_splitter.setHandleWidth(5)
+        self.right_splitter.setHandleWidth(8)
         self.right_splitter.setChildrenCollapsible(False)
-        self.right_splitter.setStyleSheet("QSplitter::handle { background-color: #404040; }")
+        self.right_splitter.setStyleSheet("QSplitter::handle { background-color: #14171b; }")
 
         center_panel = self.create_center_panel()
         self.right_splitter.addWidget(center_panel)
@@ -127,11 +140,15 @@ class MainWindow(QMainWindow):
         self.bottom_panel.setVisible(False)
         self.right_splitter.addWidget(self.bottom_panel)
 
-        self.right_splitter.setSizes([500, 500])
+        self.right_splitter.setStretchFactor(0, 1)
+        self.right_splitter.setStretchFactor(1, 0)
+        self.right_splitter.setSizes([580, 400])
 
         self.main_splitter.addWidget(self.right_splitter)
 
-        self.main_splitter.setSizes([350, 600])
+        self.main_splitter.setStretchFactor(0, 0)
+        self.main_splitter.setStretchFactor(1, 1)
+        self.main_splitter.setSizes([380, 940])
 
         main_layout.addWidget(self.main_splitter, 1)
 
@@ -143,29 +160,22 @@ class MainWindow(QMainWindow):
 
     def create_left_panel(self):
         panel = QWidget()
-        panel.setMinimumWidth(350)
-        layout = QVBoxLayout(panel)
-        layout.setSpacing(10)
-        layout.setContentsMargins(5, 5, 5, 5)
+        panel.setMinimumWidth(300)
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(6)
 
-        scan_group_header = QWidget()
-        scan_group_header_layout = QHBoxLayout(scan_group_header)
-        scan_group_header_layout.setContentsMargins(5, 5, 5, 5)
+        self.settings_header = self._make_panel_header("SCAN SETTINGS")
+        outer.addWidget(self.settings_header)
 
-        scan_group_title = QLabel("Scan Settings")
-        title_font = QFont()
-        title_font.setBold(True)
-        scan_group_title.setFont(title_font)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
 
-        scan_group_header_layout.addWidget(scan_group_title)
-        scan_group_header_layout.addStretch()
-
-        layout.addWidget(scan_group_header)
-
-        self.scan_settings_widget = QWidget()
-        scan_layout = QVBoxLayout(self.scan_settings_widget)
-        scan_layout.setSpacing(8)
-        scan_layout.setContentsMargins(5, 5, 5, 5)
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 6, 0)
+        content_layout.setSpacing(8)
 
         path_label = QLabel("Path:")
         self.path_edit = QLineEdit()
@@ -179,10 +189,11 @@ class MainWindow(QMainWindow):
         path_btn.clicked.connect(self.browse_scan_folder)
 
         path_layout = QHBoxLayout()
-        path_layout.addWidget(self.path_edit)
+        path_layout.setSpacing(4)
+        path_layout.addWidget(self.path_edit, 1)
         path_layout.addWidget(path_btn)
-        scan_layout.addWidget(path_label)
-        scan_layout.addLayout(path_layout)
+        content_layout.addWidget(path_label)
+        content_layout.addLayout(path_layout)
 
         dupes_label = QLabel("Duplicates Folder:")
         self.dupes_folder_edit = QLineEdit()
@@ -195,10 +206,11 @@ class MainWindow(QMainWindow):
         dupes_btn.clicked.connect(self.browse_dupes_folder)
 
         dupes_layout = QHBoxLayout()
-        dupes_layout.addWidget(self.dupes_folder_edit)
+        dupes_layout.setSpacing(4)
+        dupes_layout.addWidget(self.dupes_folder_edit, 1)
         dupes_layout.addWidget(dupes_btn)
-        scan_layout.addWidget(dupes_label)
-        scan_layout.addLayout(dupes_layout)
+        content_layout.addWidget(dupes_label)
+        content_layout.addLayout(dupes_layout)
 
         strategy_label = QLabel("Strategy:")
         self.strategy_combo = QComboBox()
@@ -208,14 +220,15 @@ class MainWindow(QMainWindow):
         ])
         self.strategy_combo.setCurrentText("oldest")
         self.strategy_combo.currentTextChanged.connect(self.on_strategy_changed)
-        scan_layout.addWidget(strategy_label)
-        scan_layout.addWidget(self.strategy_combo)
+        content_layout.addWidget(strategy_label)
+        content_layout.addWidget(self.strategy_combo)
 
         self.dry_run_check = QCheckBox("Test mode (don't move files)")
         self.dry_run_check.toggled.connect(self.on_test_mode_changed)
-        scan_layout.addWidget(self.dry_run_check)
+        content_layout.addWidget(self.dry_run_check)
 
         scan_btn_layout = QHBoxLayout()
+        scan_btn_layout.setSpacing(4)
         self.scan_btn = QPushButton("Start Scan")
         self.scan_btn.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay))
         self.scan_btn.setProperty("class", "primary")
@@ -236,9 +249,8 @@ class MainWindow(QMainWindow):
         scan_btn_layout.addWidget(self.scan_btn)
         scan_btn_layout.addWidget(self.cancel_btn)
         scan_btn_layout.addWidget(self.reset_btn)
-        scan_layout.addLayout(scan_btn_layout)
-
-        layout.addWidget(self.scan_settings_widget)
+        content_layout.addLayout(scan_btn_layout)
+        content_layout.addSpacing(4)
 
         filters_group = QGroupBox("Filters")
         filters_layout = QGridLayout(filters_group)
@@ -274,16 +286,29 @@ class MainWindow(QMainWindow):
         self.exclude_edit.textChanged.connect(lambda t: self.state.update({'exclude_ext': t}))
         filters_layout.addWidget(self.exclude_edit, 3, 1)
 
-        filters_layout.addWidget(QLabel("Threads:"), 4, 0)
+        filters_layout.addWidget(QLabel("Exclude paths:"), 4, 0)
+        self.exclude_paths_edit = QLineEdit()
+        self.exclude_paths_edit.setPlaceholderText(".git,node_modules")
+        self.exclude_paths_edit.textChanged.connect(lambda t: self.state.update({'exclude_paths': t}))
+        filters_layout.addWidget(self.exclude_paths_edit, 4, 1)
+
+        filters_layout.addWidget(QLabel("Threads:"), 5, 0)
         self.threads_spin = QSpinBox()
         self.threads_spin.setMinimum(1)
         self.threads_spin.setMaximum(os.cpu_count() * 8 or 32)
         self.threads_spin.setValue(self.state['threads'])
         self.threads_spin.valueChanged.connect(lambda v: self.state.update({'threads': v}))
-        filters_layout.addWidget(self.threads_spin, 4, 1)
+        filters_layout.addWidget(self.threads_spin, 5, 1)
 
-        layout.addWidget(filters_group)
-        layout.addStretch()
+        self.hidden_check = QCheckBox("Include hidden files")
+        self.hidden_check.toggled.connect(lambda c: self.state.update({'include_hidden': c}))
+        filters_layout.addWidget(self.hidden_check, 6, 0, 1, 2)
+
+        content_layout.addWidget(filters_group)
+        content_layout.addStretch()
+
+        scroll.setWidget(content)
+        outer.addWidget(scroll, 1)
 
         return panel
 
@@ -291,7 +316,10 @@ class MainWindow(QMainWindow):
         panel = QWidget()
         layout = QVBoxLayout(panel)
         layout.setSpacing(5)
-        layout.setContentsMargins(5, 5, 5, 5)
+        layout.setContentsMargins(8, 0, 0, 0)
+
+        self.results_header = self._make_panel_header("SCAN RESULTS")
+        layout.addWidget(self.results_header)
 
         search_layout = QHBoxLayout()
         search_layout.addWidget(QLabel("Search:"))
@@ -358,23 +386,19 @@ class MainWindow(QMainWindow):
         panel = QWidget()
         layout = QVBoxLayout(panel)
         layout.setSpacing(5)
-        layout.setContentsMargins(5, 5, 5, 5)
+        layout.setContentsMargins(8, 0, 0, 0)
 
         header_widget = QWidget()
         header_layout = QHBoxLayout(header_widget)
         header_layout.setContentsMargins(0, 0, 0, 0)
 
-        self.right_title = QLabel("Group Details")
-        title_font = QFont()
-        title_font.setBold(True)
-        self.right_title.setFont(title_font)
+        self.right_title = self._make_panel_header("GROUP DETAILS")
 
         self.toggle_details_btn = QPushButton("▼")
         self.toggle_details_btn.setToolTip("Toggle Group Details panel")
         self.toggle_details_btn.clicked.connect(self.toggle_group_details)
 
-        header_layout.addWidget(self.right_title)
-        header_layout.addStretch()
+        header_layout.addWidget(self.right_title, 1)
         header_layout.addWidget(self.toggle_details_btn)
 
         layout.addWidget(header_widget)
@@ -382,7 +406,7 @@ class MainWindow(QMainWindow):
         separator = QFrame()
         separator.setFrameShape(QFrame.HLine)
         separator.setFrameShadow(QFrame.Sunken)
-        separator.setStyleSheet("background-color: #404040; max-height: 1px;")
+        separator.setStyleSheet("background-color: #2f343d; max-height: 1px;")
         layout.addWidget(separator)
 
         info_layout = QHBoxLayout()
@@ -450,9 +474,9 @@ class MainWindow(QMainWindow):
             "Show Group Details" if not self.group_details_visible else "Hide Group Details")
 
         if self.group_details_visible:
-            self.right_splitter.setSizes([500, 500])
+            self.right_splitter.setSizes([580, 400])
         else:
-            self.right_splitter.setSizes([1000, 0])
+            self.right_splitter.setSizes([980, 0])
 
     def setup_menu(self):
         menubar = self.menuBar()
@@ -653,7 +677,7 @@ class MainWindow(QMainWindow):
         self.current_group = None
         self.groups_tree.clear()
         self.files_tree.clear()
-        self.right_title.setText("Group Details")
+        self.right_title.setText("GROUP DETAILS")
         self.group_size_label.setText("Size: -")
         self.group_copies_label.setText("Copies: -")
         self.group_total_label.setText("Total: -")
@@ -669,7 +693,9 @@ class MainWindow(QMainWindow):
             self.state['max_size'],
             self.state['include_ext'],
             self.state['exclude_ext'],
-            self.state['threads']
+            self.state['threads'],
+            exclude_paths=self.state['exclude_paths'],
+            include_hidden=self.state['include_hidden']
         )
 
         self.scan_worker.progress_updated.connect(self.on_scan_progress)
@@ -767,6 +793,7 @@ class MainWindow(QMainWindow):
         self.cancel_scan()
 
     def refresh_ui(self):
+        self.results_header.setText(f"SCAN RESULTS ({len(self.state['groups'])})")
         self.groups_tree.clear()
 
         for group in self.state['filtered_groups']:
@@ -810,7 +837,7 @@ class MainWindow(QMainWindow):
         if not selected:
             self.current_group = None
             self.files_tree.clear()
-            self.right_title.setText("Group Details")
+            self.right_title.setText("GROUP DETAILS")
             self.group_size_label.setText("Size: -")
             self.group_copies_label.setText("Copies: -")
             self.group_total_label.setText("Total: -")
@@ -822,7 +849,7 @@ class MainWindow(QMainWindow):
         if not self.group_details_visible:
             self.toggle_group_details()
 
-        self.right_title.setText(f"Group: {group.id}")
+        self.right_title.setText(f"GROUP DETAILS ({group.id})")
         self.group_size_label.setText(f"Size: {group.size_str}")
         self.group_copies_label.setText(f"Copies: {group.file_count}")
         self.group_total_label.setText(f"Total: {self.format_size(group.size * group.file_count)}")
@@ -843,7 +870,7 @@ class MainWindow(QMainWindow):
                 item.setIcon(1, self.style().standardIcon(QStyle.SP_DialogApplyButton))
                 item.setFlags(item.flags() & ~Qt.ItemIsUserCheckable)
                 item.setCheckState(0, Qt.Unchecked)
-                item.setBackground(1, QColor(42, 130, 218, 50))
+                item.setBackground(1, QColor(0, 122, 204, 50))
 
             self.files_tree.addTopLevelItem(item)
 
@@ -1133,7 +1160,7 @@ class MainWindow(QMainWindow):
         self.groups_tree.clear()
         self.files_tree.clear()
 
-        self.right_title.setText("Group Details")
+        self.right_title.setText("GROUP DETAILS")
         self.group_size_label.setText("Size: -")
         self.group_copies_label.setText("Copies: -")
         self.group_total_label.setText("Total: -")
@@ -1143,6 +1170,7 @@ class MainWindow(QMainWindow):
         self.stats_groups_label.setText("Groups: -")
         self.stats_space_label.setText("Space: -")
         self.stats_time_label.setText("Time: -")
+        self.results_header.setText("SCAN RESULTS")
 
         self.progress_bar.setValue(0)
 
@@ -1190,7 +1218,7 @@ class MainWindow(QMainWindow):
         title = QLabel("Smart File Duplicate Manager")
         title.setStyleSheet("""
             QLabel {
-                color: #2a82da;
+                color: #007ACC;
             }
         """)
         title_font = QFont()
@@ -1240,7 +1268,7 @@ class MainWindow(QMainWindow):
         title = QLabel("BSD 3-Clause License")
         title.setStyleSheet("""
                     QLabel {
-                        color: #2a82da;
+                        color: #007ACC;
                     }
                 """)
         title_font = QFont()
@@ -1279,7 +1307,7 @@ class MainWindow(QMainWindow):
         title = QLabel("DISCLAIMER")
         title.setStyleSheet("""
                     QLabel {
-                        color: #2a82da;
+                        color: #007ACC;
                     }
                 """)
         title_font = QFont()
@@ -1294,7 +1322,6 @@ class MainWindow(QMainWindow):
 
         disclaimer_text = self.load_disclaimer_from_file()
         if disclaimer_text:
-            # Используем setMarkdown вместо setPlainText
             text_edit.setMarkdown(disclaimer_text)
         else:
             text_edit.setMarkdown(self.config.disclaimer_text)
@@ -1354,19 +1381,19 @@ class MainWindow(QMainWindow):
             return
 
         details = f"""
-        <b style="color: #2a82da;">File Details:</b><br><br>
+        <b style="color: #007ACC;">File Details:</b><br><br>
 
-        <b style="color: #2a82da;">Name:</b> {file.name}<br>
-        <b style="color: #2a82da;">Full Path:</b><br>
+        <b style="color: #007ACC;">Name:</b> {file.name}<br>
+        <b style="color: #007ACC;">Full Path:</b><br>
         <span style='font-family: monospace; word-wrap: break-word;'>{file.path}</span><br><br>
 
-        <b style="color: #2a82da;">Size:</b> {file.size_str} ({file.size:,} bytes)<br>
-        <b style="color: #2a82da;">Hash:</b> {file.hash if file.hash else 'Not calculated'}<br>
-        <b style="color: #2a82da;">Modified:</b> {file.date_str}<br>
+        <b style="color: #007ACC;">Size:</b> {file.size_str} ({file.size:,} bytes)<br>
+        <b style="color: #007ACC;">Hash:</b> {file.hash if file.hash else 'Not calculated'}<br>
+        <b style="color: #007ACC;">Modified:</b> {file.date_str}<br>
 
-        <b style="color: #2a82da;">Group Hash:</b> {file.hash[:16] if file.hash else 'N/A'}<br>
-        <b style="color: #2a82da;">Is Main File:</b> {'Yes' if file.is_main else 'No'}<br>
-        <b style="color: #2a82da;">Selected:</b> {'Yes' if file.selected else 'No'}<br>
+        <b style="color: #007ACC;">Group Hash:</b> {file.hash[:16] if file.hash else 'N/A'}<br>
+        <b style="color: #007ACC;">Is Main File:</b> {'Yes' if file.is_main else 'No'}<br>
+        <b style="color: #007ACC;">Selected:</b> {'Yes' if file.selected else 'No'}<br>
         """
 
         msg_box = QMessageBox(self)
