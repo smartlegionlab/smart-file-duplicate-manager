@@ -2,12 +2,12 @@
 import os
 import json
 
-from PyQt6.QtWidgets import (
+from PyQt5.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QTreeWidget, QTreeWidgetItem, QMessageBox, QHeaderView,
     QAbstractItemView, QDialog, QDialogButtonBox
 )
-from PyQt6.QtCore import Qt
+from PyQt5.QtCore import Qt
 
 
 class RestoreDialog(QDialog):
@@ -35,10 +35,10 @@ class RestoreDialog(QDialog):
 
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["", "Date", "Original Path", "New Path", "Size", "Status"])
-        self.tree.header().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
-        self.tree.header().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        self.tree.header().setSectionResizeMode(2, QHeaderView.Stretch)
+        self.tree.header().setSectionResizeMode(3, QHeaderView.Stretch)
         self.tree.setAlternatingRowColors(True)
-        self.tree.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
+        self.tree.setSelectionMode(QAbstractItemView.MultiSelection)
         layout.addWidget(self.tree)
 
         button_layout = QHBoxLayout()
@@ -60,7 +60,7 @@ class RestoreDialog(QDialog):
 
         layout.addLayout(button_layout)
 
-        self.button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        self.button_box = QDialogButtonBox(QDialogButtonBox.Close)
         self.button_box.rejected.connect(self.reject)
         layout.addWidget(self.button_box)
 
@@ -111,7 +111,7 @@ class RestoreDialog(QDialog):
                         ""
                     ])
                     folder_item.setExpanded(True)
-                    folder_item.setData(0, Qt.ItemDataRole.UserRole, {
+                    folder_item.setData(0, Qt.UserRole, {
                         'type': 'folder',
                         'path': root,
                         'log_path': log_path,
@@ -127,7 +127,7 @@ class RestoreDialog(QDialog):
                             self.parent.format_size(file_info.get('size', 0)),
                             "Available"
                         ])
-                        file_item.setData(0, Qt.ItemDataRole.UserRole, {
+                        file_item.setData(0, Qt.UserRole, {
                             'type': 'file',
                             'original_path': file_info.get('original_path'),
                             'new_path': file_info.get('new_path'),
@@ -137,8 +137,8 @@ class RestoreDialog(QDialog):
                             'log_path': log_path,
                             'folder_path': root
                         })
-                        file_item.setFlags(file_item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                        file_item.setCheckState(0, Qt.CheckState.Unchecked)
+                        file_item.setFlags(file_item.flags() | Qt.ItemIsUserCheckable)
+                        file_item.setCheckState(0, Qt.Unchecked)
                         folder_item.addChild(file_item)
 
                     self.tree.addTopLevelItem(folder_item)
@@ -153,13 +153,13 @@ class RestoreDialog(QDialog):
         for i in range(self.tree.topLevelItemCount()):
             folder = self.tree.topLevelItem(i)
             for j in range(folder.childCount()):
-                folder.child(j).setCheckState(0, Qt.CheckState.Checked)
+                folder.child(j).setCheckState(0, Qt.Checked)
 
     def deselect_all(self):
         for i in range(self.tree.topLevelItemCount()):
             folder = self.tree.topLevelItem(i)
             for j in range(folder.childCount()):
-                folder.child(j).setCheckState(0, Qt.CheckState.Unchecked)
+                folder.child(j).setCheckState(0, Qt.Unchecked)
 
     def get_selected_files(self):
         selected = []
@@ -167,8 +167,8 @@ class RestoreDialog(QDialog):
             folder = self.tree.topLevelItem(i)
             for j in range(folder.childCount()):
                 item = folder.child(j)
-                if item.checkState(0) == Qt.CheckState.Checked:
-                    data = item.data(0, Qt.ItemDataRole.UserRole)
+                if item.checkState(0) == Qt.Checked:
+                    data = item.data(0, Qt.UserRole)
                     if data and data.get('type') == 'file':
                         selected.append(data)
         return selected
@@ -221,10 +221,10 @@ class RestoreDialog(QDialog):
             f"Restore {len(selected_files)} selected files to their original locations?\n\n"
             "This will move files back to where they came from.\n"
             "WARNING: If original files still exist, they will be backed up!",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QMessageBox.Yes | QMessageBox.No
         )
 
-        if reply != QMessageBox.StandardButton.Yes:
+        if reply != QMessageBox.Yes:
             return
 
         restored = 0

@@ -3,7 +3,7 @@ import os
 import hashlib
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from PyQt6.QtCore import QThread, pyqtSignal
+from PyQt5.QtCore import QThread, pyqtSignal
 
 
 class ScanWorker(QThread):

@@ -5,13 +5,14 @@ import sys
 from pathlib import Path
 from datetime import datetime
 
-from PyQt6.QtWidgets import (
+from PyQt5.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QLineEdit, QComboBox, QCheckBox,
     QTreeWidget, QTreeWidgetItem, QProgressBar, QMessageBox, QFileDialog, QSplitter, QHeaderView, QAbstractItemView,
-    QGroupBox, QGridLayout, QScrollArea, QSpinBox, QDialog, QTextEdit, QDialogButtonBox, QMenu, QApplication, QFrame
+    QGroupBox, QGridLayout, QScrollArea, QSpinBox, QDialog, QTextEdit, QDialogButtonBox, QMenu, QApplication, QFrame,
+    QStyle, QAction
 )
-from PyQt6.QtCore import Qt, QRegularExpression, QPoint
-from PyQt6.QtGui import QFont, QAction, QKeySequence, QRegularExpressionValidator, QColor, QIcon
+from PyQt5.QtCore import Qt, QRegularExpression, QPoint
+from PyQt5.QtGui import QFont, QKeySequence, QRegularExpressionValidator, QColor, QIcon
 
 from core.models.config import Config
 from core.models.dupe_group import DuplicateGroup
@@ -76,9 +77,9 @@ class MainWindow(QMainWindow):
             reply = QMessageBox.question(
                 self, "Confirm Exit",
                 "Scan is in progress. Are you sure you want to exit?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                QMessageBox.Yes | QMessageBox.No
             )
-            if reply != QMessageBox.StandardButton.Yes:
+            if reply != QMessageBox.Yes:
                 event.ignore()
                 return
 
@@ -86,9 +87,9 @@ class MainWindow(QMainWindow):
             reply = QMessageBox.question(
                 self, "Confirm Exit",
                 "Unsaved scan results will be lost. Are you sure you want to exit?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                QMessageBox.Yes | QMessageBox.No
             )
-            if reply != QMessageBox.StandardButton.Yes:
+            if reply != QMessageBox.Yes:
                 event.ignore()
                 return
 
@@ -104,7 +105,7 @@ class MainWindow(QMainWindow):
         main_layout.setContentsMargins(5, 5, 5, 5)
         main_layout.setSpacing(3)
 
-        self.main_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.main_splitter = QSplitter(Qt.Horizontal)
         self.main_splitter.setHandleWidth(5)
         self.main_splitter.setChildrenCollapsible(False)
         self.main_splitter.setStyleSheet("QSplitter::handle { background-color: #404040; }")
@@ -114,7 +115,7 @@ class MainWindow(QMainWindow):
         left_panel.setMaximumWidth(400)
         self.main_splitter.addWidget(left_panel)
 
-        self.right_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.right_splitter = QSplitter(Qt.Vertical)
         self.right_splitter.setHandleWidth(5)
         self.right_splitter.setChildrenCollapsible(False)
         self.right_splitter.setStyleSheet("QSplitter::handle { background-color: #404040; }")
@@ -173,7 +174,7 @@ class MainWindow(QMainWindow):
         self.path_edit.setToolTip(self.state['root_path'])
 
         path_btn = QPushButton()
-        path_btn.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_DirIcon))
+        path_btn.setIcon(self.style().standardIcon(QStyle.SP_DirIcon))
         path_btn.setMaximumWidth(30)
         path_btn.clicked.connect(self.browse_scan_folder)
 
@@ -189,7 +190,7 @@ class MainWindow(QMainWindow):
         self.dupes_folder_edit.textChanged.connect(lambda t: self.state.update({'dupes_folder': t}))
 
         dupes_btn = QPushButton()
-        dupes_btn.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_DirIcon))
+        dupes_btn.setIcon(self.style().standardIcon(QStyle.SP_DirIcon))
         dupes_btn.setMaximumWidth(30)
         dupes_btn.clicked.connect(self.browse_dupes_folder)
 
@@ -216,19 +217,19 @@ class MainWindow(QMainWindow):
 
         scan_btn_layout = QHBoxLayout()
         self.scan_btn = QPushButton("Start Scan")
-        self.scan_btn.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_MediaPlay))
+        self.scan_btn.setIcon(self.style().standardIcon(QStyle.SP_MediaPlay))
         self.scan_btn.setProperty("class", "primary")
         self.scan_btn.clicked.connect(self.start_scan)
         self.scan_btn.setToolTip("Start scanning for duplicates (Ctrl+R)")
 
         self.cancel_btn = QPushButton("Cancel")
-        self.cancel_btn.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_DialogCancelButton))
+        self.cancel_btn.setIcon(self.style().standardIcon(QStyle.SP_DialogCancelButton))
         self.cancel_btn.setVisible(False)
         self.cancel_btn.clicked.connect(self.cancel_scan)
         self.cancel_btn.setToolTip("Cancel current scan (Ctrl+Shift+C)")
 
         self.reset_btn = QPushButton("Reset")
-        self.reset_btn.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_BrowserReload))
+        self.reset_btn.setIcon(self.style().standardIcon(QStyle.SP_BrowserReload))
         self.reset_btn.clicked.connect(self.reset_all)
         self.reset_btn.setToolTip("Reset all scan results (Ctrl+X)")
 
@@ -321,29 +322,29 @@ class MainWindow(QMainWindow):
 
         self.groups_tree = QTreeWidget()
         self.groups_tree.setHeaderLabels(["Group", "Size", "Copies"])
-        self.groups_tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.groups_tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
         self.groups_tree.setAlternatingRowColors(True)
-        self.groups_tree.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.groups_tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.groups_tree.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.groups_tree.setSelectionMode(QAbstractItemView.SingleSelection)
         self.groups_tree.itemSelectionChanged.connect(self.on_group_selected)
         layout.addWidget(self.groups_tree, 1)
 
         actions_layout = QHBoxLayout()
 
         self.select_all_btn = QPushButton("Select All")
-        self.select_all_btn.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_DialogApplyButton))
+        self.select_all_btn.setIcon(self.style().standardIcon(QStyle.SP_DialogApplyButton))
         self.select_all_btn.clicked.connect(self.select_all_duplicates)
         actions_layout.addWidget(self.select_all_btn)
 
         self.deselect_all_btn = QPushButton("Deselect All")
-        self.deselect_all_btn.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_DialogResetButton))
+        self.deselect_all_btn.setIcon(self.style().standardIcon(QStyle.SP_DialogResetButton))
         self.deselect_all_btn.clicked.connect(self.deselect_all)
         actions_layout.addWidget(self.deselect_all_btn)
 
         actions_layout.addStretch()
 
         self.move_btn = QPushButton("Move Selected")
-        self.move_btn.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_ArrowRight))
+        self.move_btn.setIcon(self.style().standardIcon(QStyle.SP_ArrowRight))
         self.move_btn.setProperty("class", "warning")
         self.move_btn.setEnabled(False)
         self.move_btn.clicked.connect(lambda: self.process_duplicates("move"))
@@ -379,8 +380,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(header_widget)
 
         separator = QFrame()
-        separator.setFrameShape(QFrame.Shape.HLine)
-        separator.setFrameShadow(QFrame.Shadow.Sunken)
+        separator.setFrameShape(QFrame.HLine)
+        separator.setFrameShadow(QFrame.Sunken)
         separator.setStyleSheet("background-color: #404040; max-height: 1px;")
         layout.addWidget(separator)
 
@@ -398,10 +399,10 @@ class MainWindow(QMainWindow):
 
         self.files_tree = QTreeWidget()
         self.files_tree.setHeaderLabels(["", "File Name", "Size", "Date"])
-        self.files_tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.files_tree.header().setSectionResizeMode(1, QHeaderView.Stretch)
         self.files_tree.setAlternatingRowColors(True)
-        self.files_tree.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.files_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.files_tree.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.files_tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.files_tree.customContextMenuRequested.connect(self.show_file_context_menu)
         self.files_tree.itemChanged.connect(self.on_file_check_changed)
         self.files_tree.itemDoubleClicked.connect(self.on_file_double_clicked)
@@ -628,9 +629,9 @@ class MainWindow(QMainWindow):
             self, "Confirm Scan",
             f"Start scanning folder:\n{self.state['root_path']}\n\nThis may take some "
             f"time depending on the number of files.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QMessageBox.Yes | QMessageBox.No
         )
-        if reply != QMessageBox.StandardButton.Yes:
+        if reply != QMessageBox.Yes:
             return
 
         self.scan_btn.setEnabled(False)
@@ -682,9 +683,9 @@ class MainWindow(QMainWindow):
             reply = QMessageBox.question(
                 self, "Confirm Cancel",
                 "Cancel current scan?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                QMessageBox.Yes | QMessageBox.No
             )
-            if reply != QMessageBox.StandardButton.Yes:
+            if reply != QMessageBox.Yes:
                 return
 
             self.scan_worker.stop()
@@ -774,7 +775,7 @@ class MainWindow(QMainWindow):
                 group.size_str,
                 str(group.file_count)
             ])
-            item.setData(0, Qt.ItemDataRole.UserRole, group)
+            item.setData(0, Qt.UserRole, group)
             self.groups_tree.addTopLevelItem(item)
 
         self.stats_total_label.setText(
@@ -815,7 +816,7 @@ class MainWindow(QMainWindow):
             self.group_total_label.setText("Total: -")
             return
 
-        group = selected[0].data(0, Qt.ItemDataRole.UserRole)
+        group = selected[0].data(0, Qt.UserRole)
         self.current_group = group
 
         if not self.group_details_visible:
@@ -830,18 +831,18 @@ class MainWindow(QMainWindow):
 
         for file in group.files:
             item = QTreeWidgetItem()
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(0, Qt.CheckState.Checked if file.selected else Qt.CheckState.Unchecked)
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(0, Qt.Checked if file.selected else Qt.Unchecked)
             item.setText(1, file.name)
             item.setText(2, file.size_str)
             item.setText(3, file.date_str)
-            item.setData(0, Qt.ItemDataRole.UserRole, file)
+            item.setData(0, Qt.UserRole, file)
             item.setToolTip(1, file.path)
 
             if file.is_main:
-                item.setIcon(1, self.style().standardIcon(self.style().StandardPixmap.SP_DialogApplyButton))
-                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
-                item.setCheckState(0, Qt.CheckState.Unchecked)
+                item.setIcon(1, self.style().standardIcon(QStyle.SP_DialogApplyButton))
+                item.setFlags(item.flags() & ~Qt.ItemIsUserCheckable)
+                item.setCheckState(0, Qt.Unchecked)
                 item.setBackground(1, QColor(42, 130, 218, 50))
 
             self.files_tree.addTopLevelItem(item)
@@ -854,27 +855,27 @@ class MainWindow(QMainWindow):
         if column != 0:
             return
 
-        file = item.data(0, Qt.ItemDataRole.UserRole)
+        file = item.data(0, Qt.UserRole)
         if file and not file.is_main:
-            file.selected = (item.checkState(0) == Qt.CheckState.Checked)
+            file.selected = (item.checkState(0) == Qt.Checked)
 
     def show_file_context_menu(self, position: QPoint):
         item = self.files_tree.itemAt(position)
         if not item:
             return
 
-        file = item.data(0, Qt.ItemDataRole.UserRole)
+        file = item.data(0, Qt.UserRole)
         if not file:
             return
 
         menu = QMenu()
 
         details_action = menu.addAction("File Details")
-        details_action.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_FileDialogDetailedView))
+        details_action.setIcon(self.style().standardIcon(QStyle.SP_FileDialogDetailedView))
         details_action.triggered.connect(lambda: self.show_file_details(file))
 
         copy_path_action = menu.addAction("Copy Full Path")
-        copy_path_action.setIcon(self.style().standardIcon(self.style().StandardPixmap.SP_FileLinkIcon))
+        copy_path_action.setIcon(self.style().standardIcon(QStyle.SP_FileLinkIcon))
         copy_path_action.triggered.connect(lambda: self.copy_to_clipboard(file.path))
 
         menu.addSeparator()
@@ -957,9 +958,9 @@ class MainWindow(QMainWindow):
         reply = QMessageBox.question(
             self, "Confirm Selection",
             "Select all duplicates in this group?\n\nThe main file will remain unselected.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QMessageBox.Yes | QMessageBox.No
         )
-        if reply != QMessageBox.StandardButton.Yes:
+        if reply != QMessageBox.Yes:
             return
 
         for file in self.current_group.files:
@@ -977,9 +978,9 @@ class MainWindow(QMainWindow):
         reply = QMessageBox.question(
             self, "Confirm Deselection",
             "Deselect all duplicates in this group?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QMessageBox.Yes | QMessageBox.No
         )
-        if reply != QMessageBox.StandardButton.Yes:
+        if reply != QMessageBox.Yes:
             return
 
         for file in self.current_group.files:
@@ -996,9 +997,9 @@ class MainWindow(QMainWindow):
         reply = QMessageBox.question(
             self, "Confirm Selection",
             f"Select all duplicate files across {len(self.state['groups'])} groups?\n\nMain files will remain unselected.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QMessageBox.Yes | QMessageBox.No
         )
-        if reply != QMessageBox.StandardButton.Yes:
+        if reply != QMessageBox.Yes:
             return
 
         selected_count = 0
@@ -1025,9 +1026,9 @@ class MainWindow(QMainWindow):
         reply = QMessageBox.question(
             self, "Confirm Deselection",
             f"Deselect all duplicate files across {len(self.state['groups'])} groups?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            QMessageBox.Yes | QMessageBox.No
         )
-        if reply != QMessageBox.StandardButton.Yes:
+        if reply != QMessageBox.Yes:
             return
 
         for group in self.state['groups']:
@@ -1175,8 +1176,8 @@ class MainWindow(QMainWindow):
         msg = QMessageBox(self)
         msg.setWindowTitle("Keyboard Shortcuts")
         msg.setText(self.config.shortcuts_text)
-        msg.setTextFormat(Qt.TextFormat.RichText)
-        msg.setStandardButtons(QMessageBox.StandardButton.Ok)
+        msg.setTextFormat(Qt.RichText)
+        msg.setStandardButtons(QMessageBox.Ok)
         msg.exec()
 
     def show_about(self):
@@ -1196,16 +1197,16 @@ class MainWindow(QMainWindow):
         title_font.setPointSize(16)
         title_font.setBold(True)
         title.setFont(title_font)
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
 
         version = QLabel(f"Version {self.config.version}")
-        version.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        version.setAlignment(Qt.AlignCenter)
         layout.addWidget(version)
 
         about_label = QLabel()
         about_label.setText(self.config.about_text)
-        about_label.setTextFormat(Qt.TextFormat.RichText)
+        about_label.setTextFormat(Qt.RichText)
         about_label.setOpenExternalLinks(True)
         about_label.setWordWrap(True)
         scroll = QScrollArea()
@@ -1215,7 +1216,7 @@ class MainWindow(QMainWindow):
         scroll.setStyleSheet("QScrollArea { border: none; }")
         layout.addWidget(scroll)
 
-        button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
+        button_box = QDialogButtonBox(QDialogButtonBox.Ok)
         button_box.accepted.connect(dialog.accept)
         layout.addWidget(button_box)
 
@@ -1246,7 +1247,7 @@ class MainWindow(QMainWindow):
         title_font.setPointSize(14)
         title_font.setBold(True)
         title.setFont(title_font)
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
 
         text_edit = QTextEdit()
@@ -1258,11 +1259,11 @@ class MainWindow(QMainWindow):
         else:
             text_edit.setPlainText(self.config.license_text)
 
-        text_edit.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
+        text_edit.setLineWrapMode(QTextEdit.WidgetWidth)
         text_edit.setMinimumHeight(350)
         layout.addWidget(text_edit)
 
-        button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
+        button_box = QDialogButtonBox(QDialogButtonBox.Ok)
         button_box.accepted.connect(dialog.accept)
         layout.addWidget(button_box)
 
@@ -1285,7 +1286,7 @@ class MainWindow(QMainWindow):
         title_font.setPointSize(14)
         title_font.setBold(True)
         title.setFont(title_font)
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
 
         text_edit = QTextEdit()
@@ -1298,11 +1299,11 @@ class MainWindow(QMainWindow):
         else:
             text_edit.setMarkdown(self.config.disclaimer_text)
 
-        text_edit.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
+        text_edit.setLineWrapMode(QTextEdit.WidgetWidth)
         text_edit.setMinimumHeight(350)
         layout.addWidget(text_edit)
 
-        button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
+        button_box = QDialogButtonBox(QDialogButtonBox.Ok)
         button_box.accepted.connect(dialog.accept)
         layout.addWidget(button_box)
 
@@ -1371,12 +1372,12 @@ class MainWindow(QMainWindow):
         msg_box = QMessageBox(self)
         msg_box.setWindowTitle("File Details")
         msg_box.setText(details)
-        msg_box.setTextFormat(Qt.TextFormat.RichText)
+        msg_box.setTextFormat(Qt.RichText)
 
-        copy_btn = msg_box.addButton("Copy Path", QMessageBox.ButtonRole.ActionRole)
+        copy_btn = msg_box.addButton("Copy Path", QMessageBox.ActionRole)
         copy_btn.clicked.connect(lambda: self.copy_to_clipboard(file.path))
 
-        msg_box.addButton(QMessageBox.StandardButton.Ok)
+        msg_box.addButton(QMessageBox.Ok)
         msg_box.exec()
 
     def copy_to_clipboard(self, text):
@@ -1385,6 +1386,6 @@ class MainWindow(QMainWindow):
         self.status_label.setText("Path copied to clipboard")
 
     def on_file_double_clicked(self, item, column):
-        file = item.data(0, Qt.ItemDataRole.UserRole)
+        file = item.data(0, Qt.UserRole)
         if file:
             self.show_file_details(file)

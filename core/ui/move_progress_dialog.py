@@ -3,12 +3,12 @@ import os
 import shutil
 import json
 from datetime import datetime
-from PyQt6.QtWidgets import (
+from PyQt5.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel,
     QProgressBar, QPushButton, QMessageBox, QApplication
 )
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QFont
+from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtGui import QFont
 
 
 class MoveProgressDialog(QDialog):
@@ -53,11 +53,11 @@ class MoveProgressDialog(QDialog):
         title_font.setPointSize(11)
         title_font.setBold(True)
         title.setFont(title_font)
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
 
         self.info_label = QLabel(f"Moving: 0 of {self.total_files} files")
-        self.info_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.info_label.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.info_label)
 
         self.progress_bar = QProgressBar()
@@ -176,9 +176,9 @@ class MoveProgressDialog(QDialog):
             reply = QMessageBox.question(
                 self, "Confirm Cancel",
                 "Stop moving files?\n\nSome files may have already been moved.",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                QMessageBox.Yes | QMessageBox.No
             )
-            if reply == QMessageBox.StandardButton.Yes:
+            if reply == QMessageBox.Yes:
                 self.cancelled = True
                 self.cancel_button.setEnabled(False)
                 self.info_label.setText("Cancelling...")

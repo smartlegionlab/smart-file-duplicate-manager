@@ -1,6 +1,6 @@
 # Copyright (©) 2026, Alexander Suvorov. All rights reserved.
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QFont, QPalette, QColor
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QFont, QPalette, QColor
 
 
 class ModernStyle:
@@ -30,16 +30,16 @@ class ModernStyle:
         app.setFont(font)
 
         palette = QPalette()
-        palette.setColor(QPalette.ColorRole.Window, QColor(cls.BG_DARK))
-        palette.setColor(QPalette.ColorRole.WindowText, QColor(cls.FG_LIGHT))
-        palette.setColor(QPalette.ColorRole.Base, QColor(cls.BG_MEDIUM))
-        palette.setColor(QPalette.ColorRole.AlternateBase, QColor(cls.BG_LIGHT))
-        palette.setColor(QPalette.ColorRole.Text, QColor(cls.FG_LIGHT))
-        palette.setColor(QPalette.ColorRole.Button, QColor(cls.BG_LIGHT))
-        palette.setColor(QPalette.ColorRole.ButtonText, QColor(cls.FG_LIGHT))
-        palette.setColor(QPalette.ColorRole.BrightText, Qt.GlobalColor.white)
-        palette.setColor(QPalette.ColorRole.Highlight, QColor(cls.SELECTION))
-        palette.setColor(QPalette.ColorRole.HighlightedText, QColor(cls.FG_LIGHT))
+        palette.setColor(QPalette.Window, QColor(cls.BG_DARK))
+        palette.setColor(QPalette.WindowText, QColor(cls.FG_LIGHT))
+        palette.setColor(QPalette.Base, QColor(cls.BG_MEDIUM))
+        palette.setColor(QPalette.AlternateBase, QColor(cls.BG_LIGHT))
+        palette.setColor(QPalette.Text, QColor(cls.FG_LIGHT))
+        palette.setColor(QPalette.Button, QColor(cls.BG_LIGHT))
+        palette.setColor(QPalette.ButtonText, QColor(cls.FG_LIGHT))
+        palette.setColor(QPalette.BrightText, Qt.white)
+        palette.setColor(QPalette.Highlight, QColor(cls.SELECTION))
+        palette.setColor(QPalette.HighlightedText, QColor(cls.FG_LIGHT))
         app.setPalette(palette)
 
         app.setStyleSheet(f"""
